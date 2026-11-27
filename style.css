@@ -1,0 +1,284 @@
+:root { --gold: #f1d58a; --ember: #ff7a2a; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; background: #000; overflow: hidden; font-family: 'IM Fell English', Georgia, serif; color: var(--gold); }
+#game, #game canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#fade { position: fixed; inset: 0; background: #000; pointer-events: none; opacity: 1; }
+.bar { position: fixed; left: 0; right: 0; height: 9vh; background: #000; pointer-events: none; transition: transform 2s ease; }
+.bar.top { top: 0; } .bar.bottom { bottom: 0; }
+body.play .bar.top { transform: translateY(-100%); }
+body.play .bar.bottom { transform: translateY(100%); }
+
+#caption { position: fixed; left: 0; right: 0; bottom: 14vh; text-align: center; font-style: italic;
+  font-size: clamp(18px, 2.4vw, 32px); letter-spacing: .03em; opacity: 0; transition: opacity 1.2s ease;
+  text-shadow: 0 0 18px rgba(255, 140, 60, .6), 0 2px 4px #000; pointer-events: none; padding: 0 8vw; }
+#caption.on { opacity: 1; }
+
+#title { position: fixed; left: 0; right: 0; bottom: 17vh; text-align: center; pointer-events: none; opacity: 0; transition: opacity 3s ease; }
+#title.on { opacity: 1; }
+body.play #title { opacity: 0; transition-duration: 1.2s; }
+#title h1 { font-family: 'IM Fell English SC', Georgia, serif; font-weight: 400; font-size: clamp(48px, 9vw, 132px);
+  letter-spacing: .5em; margin-right: -.5em; color: #fff0c4; transition: letter-spacing 6s cubic-bezier(.2, .7, .2, 1), margin 6s;
+  text-shadow: 0 0 30px rgba(255, 190, 90, .85), 0 0 90px rgba(255, 100, 30, .6), 0 4px 10px #000; }
+#title.on h1 { letter-spacing: .2em; margin-right: -.2em; }
+#title h2 { font-family: 'IM Fell English SC', Georgia, serif; font-weight: 400; font-size: clamp(16px, 2.4vw, 34px); letter-spacing: .6em; margin-right: -.6em;
+  margin-top: .3em; color: var(--gold); text-shadow: 0 0 14px rgba(255, 150, 60, .7), 0 2px 4px #000; }
+#title p { margin-top: 1em; font-style: italic; font-size: clamp(12px, 1.3vw, 18px); letter-spacing: .4em; margin-right: -.4em; color: #d9b36b; opacity: .85; }
+
+#prompt { position: fixed; left: 0; right: 0; bottom: 11vh; text-align: center; font-style: italic; font-size: clamp(14px, 1.5vw, 20px);
+  letter-spacing: .25em; opacity: 0; pointer-events: none; }
+#prompt.on { animation: pulse 2.4s ease-in-out infinite; }
+body.play #prompt { display: none; }
+@keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+#hint { position: fixed; left: 24px; bottom: 20px; font-size: 14px; font-style: italic; opacity: 0; transition: opacity 1.5s; pointer-events: none; }
+body.play #hint { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { #prompt.on { animation: none; opacity: 1; } }
+
+/* ---- HUD ---- */
+#hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.5s 1s; }
+body.play #hud { opacity: 1; }
+#obj { position: absolute; top: 22px; left: 0; right: 0; text-align: center; text-shadow: 0 2px 6px #000; }
+#objText { display: block; font-family: 'IM Fell English SC', Georgia, serif; font-weight: 400; font-size: clamp(14px, 1.6vw, 22px); letter-spacing: .22em; color: var(--gold); }
+#waveText { display: block; margin-top: 4px; font-style: italic; font-size: 15px; color: #d9b36b; }
+#vitals { position: absolute; left: 28px; bottom: 28px; display: grid; gap: 7px; padding: 12px 14px; background: rgba(0, 0, 0, .55); border: 1px solid #9a7a35; }
+.meter { position: relative; width: min(300px, 40vw); height: 12px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.meter i { position: absolute; inset: 0; transform-origin: left; transition: transform .15s; }
+.hp i { background: linear-gradient(#e8553a, #7d1209); }
+.mp i { background: linear-gradient(#d6ecff, #6a9de0); }
+#abilities { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; gap: 10px; }
+.ab { position: relative; width: 74px; height: 74px; background: rgba(0, 0, 0, .55); border: 1px solid #9a7a35; display: grid; place-items: center; overflow: hidden; }
+.ab u { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); transform-origin: bottom; transform: scaleY(0); }
+.ab em { font-style: normal; font-family: 'IM Fell English SC', Georgia, serif; font-size: 20px; color: var(--gold); z-index: 1; }
+.ab small { position: absolute; bottom: 4px; font-size: 11px; color: #c9a55c; z-index: 1; }
+#banner { position: absolute; top: 24%; left: 0; right: 0; text-align: center; font-family: 'IM Fell English SC', Georgia, serif; font-size: clamp(28px, 4vw, 56px);
+  letter-spacing: .3em; color: #fff0c4; text-shadow: 0 0 24px rgba(255, 150, 60, .8), 0 3px 6px #000; opacity: 0; transition: opacity .8s; }
+#banner.on { opacity: 1; }
+#hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(170, 0, 0, .6)); }
+#dead { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: rgba(20, 0, 0, .6); opacity: 0; transition: opacity 1.2s; }
+#hud.dead #dead { opacity: 1; }
+#dead h2 { font-family: 'IM Fell English SC', Georgia, serif; font-weight: 400; font-size: clamp(32px, 5vw, 72px); letter-spacing: .2em; color: #ffb09a; }
+#dead p { margin-top: 12px; font-style: italic; font-size: 18px; }
+.float { position: fixed; transform: translate(-50%, -50%); font-family: 'IM Fell English SC', Georgia, serif; font-size: 22px; color: #fff0c4;
+  text-shadow: 0 0 8px #f90, 0 1px 2px #000; animation: rise .9s ease-out forwards; pointer-events: none; }
+.float.hurt { color: #ff6a50; font-size: 30px; }
+@keyframes rise { to { transform: translate(-50%, -190%); opacity: 0; } }
+
+/* ---- Boss bar, pause, ending, mute ---- */
+#boss { position: absolute; top: 11%; left: 50%; transform: translateX(-50%); width: min(640px, 70vw); text-align: center; opacity: 0; transition: opacity 1s; }
+#boss.on { opacity: 1; }
+#bossName { font-family: 'IM Fell English SC', Georgia, serif; letter-spacing: .35em; font-size: clamp(14px, 1.5vw, 20px); color: #ffd9a0; text-shadow: 0 0 12px rgba(255, 90, 30, .8), 0 2px 4px #000; }
+.meter.bosshp { width: 100%; height: 14px; margin-top: 6px; border: 1px solid #9a7a35; background: rgba(0, 0, 0, .6); }
+.bosshp i { background: linear-gradient(#ff6a30, #8a1205); transition: transform .25s; }
+#pause, #end { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 14px; text-align: center; background: rgba(8, 0, 0, .78); pointer-events: auto; }
+#hud.paused #pause, #hud.ended #end { display: grid; }
+#pause h2, #end h2 { font-family: 'IM Fell English SC', Georgia, serif; font-weight: 400; font-size: clamp(32px, 5vw, 64px); letter-spacing: .25em; color: #fff0c4; text-shadow: 0 0 24px rgba(255, 150, 60, .7); }
+#end h2 { letter-spacing: .15em; }
+#end p, #pause small { font-style: italic; font-size: 18px; color: #d9b36b; max-width: 60ch; }
+#pause .row { display: flex; gap: 8px; align-items: center; }
+#pause button, #mute { font: inherit; font-family: 'IM Fell English SC', Georgia, serif; letter-spacing: .15em; color: var(--gold); background: rgba(0, 0, 0, .55); border: 1px solid #9a7a35; padding: 8px 18px; cursor: pointer; font-size: 15px; }
+#pause button:hover, #pause button.on, #mute:hover { background: rgba(154, 122, 53, .35); color: #fff0c4; }
+#mute { position: fixed; top: 14px; right: 16px; z-index: 5; padding: 5px 12px; font-size: 12px; opacity: .7; }
+#gate {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    background: #000;
+    font-style: italic;
+    letter-spacing: .35em;
+    font-size: clamp(14px, 1.8vw, 24px);
+    color: var(--gold);
+    transition: opacity 2s;
+    animation: pulse 2.6s ease-in-out infinite;
+}
+
+#gate small {
+    display: block;
+    margin-top: 1.2em;
+    opacity: .6;
+    letter-spacing: .2em;
+    font-size: .6em;
+}
+
+#gate.off {
+    opacity: 0;
+    pointer-events: none;
+    animation: none;
+}
+
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #f5e8c8;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(120, 74, 28, .18), transparent 48%),
+    linear-gradient(180deg, rgba(4, 4, 8, .97), rgba(8, 5, 5, .99));
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1.2s ease, visibility 1.2s ease;
+}
+
+#gate.off {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gate-content {
+  text-align: center;
+  padding: 2rem;
+  animation: gateReveal 2.2s ease both;
+}
+
+.gate-eyebrow {
+  margin-bottom: 1.2rem;
+  color: #c59b56;
+  font: 600 .72rem/1.4 sans-serif;
+  letter-spacing: .48em;
+}
+
+.gate-title {
+  color: #f4e4c1;
+  font: 800 clamp(3rem, 10vw, 7.5rem)/.95 Georgia, serif;
+  letter-spacing: .08em;
+  text-shadow: 0 0 35px rgba(255, 190, 90, .28);
+}
+
+.gate-subtitle {
+  margin-top: 1rem;
+  color: #c9b48e;
+  font: 500 clamp(.75rem, 2vw, 1.1rem)/1.4 sans-serif;
+  letter-spacing: .42em;
+}
+
+.gate-prompt {
+  margin-top: 4rem;
+  color: rgba(235, 216, 180, .75);
+  font: 600 .72rem/1.4 sans-serif;
+  letter-spacing: .22em;
+  animation: gatePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes gatePulse {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+
+@keyframes gateReveal {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  display: grid;
+  place-items: center;
+
+  cursor: pointer;
+  color: #f5e8c8;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 45%,
+      rgba(120, 74, 28, .18),
+      transparent 48%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(4, 4, 8, .97),
+      rgba(8, 5, 5, .99)
+    );
+
+  opacity: 1;
+  visibility: visible;
+
+  transition:
+    opacity 1.2s ease,
+    visibility 1.2s ease;
+}
+
+#gate.off {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gate-content {
+  text-align: center;
+  padding: 2rem;
+
+  animation: gateReveal 2.2s ease both;
+}
+
+.gate-eyebrow {
+  margin-bottom: 1.2rem;
+
+  color: #c59b56;
+
+  font: 600 .72rem/1.4 sans-serif;
+  letter-spacing: .48em;
+}
+
+.gate-title {
+  color: #f4e4c1;
+
+  font: 800 clamp(3rem, 10vw, 7.5rem)/.95 Georgia, serif;
+
+  letter-spacing: .08em;
+
+  text-shadow:
+    0 0 35px rgba(255, 190, 90, .28);
+}
+
+.gate-subtitle {
+  margin-top: 1rem;
+
+  color: #c9b48e;
+
+  font: 500 clamp(.75rem, 2vw, 1.1rem)/1.4 sans-serif;
+
+  letter-spacing: .42em;
+}
+
+.gate-prompt {
+  margin-top: 4rem;
+
+  color: rgba(235, 216, 180, .75);
+
+  font: 600 .72rem/1.4 sans-serif;
+  letter-spacing: .22em;
+
+  animation: gatePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes gatePulse {
+  0%, 100% {
+    opacity: .45;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes gateReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
