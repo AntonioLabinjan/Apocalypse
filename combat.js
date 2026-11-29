@@ -3,13 +3,13 @@ import { glowTexture } from './effects.js';
 import { sfx } from './audio.js';
 
 const hot = (c, k) => new THREE.Color(c).multiplyScalar(k);
-const CD = { bolt: 0.32, beam: 4, judg: 8 }, COST = { beam: 25, judg: 40 };
+const CD = { bolt: 0.32, beam: 4, judg: 8, wrath: 22 }, COST = { beam: 25, judg: 40, wrath: 60 };
 const BL = 24; // beam length
 const addMat = (c, k, extra = {}) => new THREE.MeshBasicMaterial({ color: hot(c, k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, ...extra });
 
 export function createCombat({ scene, world, fx, player, pp, E, B, ui }) {
-  const st = { hp: 100, max: 100, mp: 100, maxMp: 100, dead: false };
-  const cd = { bolt: 0, beam: 0, judg: 0 };
+  const st = { hp: 100, max: 100, mp: 100, maxMp: 100, dead: false, focus: false };
+  const cd = { bolt: 0, beam: 0, judg: 0, wrath: 0 };
   const tv = new THREE.Vector3();
   const light = new THREE.PointLight(0xffd080, 0, 30, 2); scene.add(light); let li = 0;
   const flash = (x, y, z, i) => { light.position.set(x, y, z); li = Math.max(li, i); };
@@ -17,11 +17,11 @@ export function createCombat({ scene, world, fx, player, pp, E, B, ui }) {
   const T = [];
   const targets = () => { T.length = 0; for (const e of E.list) if (!e.dead) T.push(e); if (B.hittable) T.push(B); return T; };
   const hit = (e, dmg, dx, dz, kb) => e.isBoss ? B.hurt(dmg) : E.hurt(e, dmg, dx, dz, kb);
-  E.onKill = () => { st.hp = Math.min(st.max, st.hp + 4); };
+  E.onKill = e => { st.hp = Math.min(st.max, st.hp + (e && e.kind === 'elite' ? 20 : e && e.kind === 'hell' ? 10 : 4)); };
 
   // Aim: camera heading, snapped to the nearest enemy inside a ~35 degree cone
   function aim(yaw) {
-    const cx = Math.sin(yaw), cz = Math.cos(yaw); let dx = cx, dz = cz, best = 0.82;
+    const cx = Math.sin(yaw), cz = Math.cos(yaw); let dx = cx, dz = cz, best = st.focus ? 9 : 0.82;
     for (const e of targets()) {
       if (e.dead) continue;
       const ex = e.x - pp.x, ez = e.z - pp.z, d = Math.hypot(ex, ez);
@@ -49,6 +49,12 @@ export function createCombat({ scene, world, fx, player, pp, E, B, ui }) {
   const jRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2), addMat(0xffc060, 2));
   const jPillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 80, 28, 1, true).translate(0, 40, 0), addMat(0xfff0c0, 2.5));
   jRing.visible = jPillar.visible = false; scene.add(jRing, jPillar);
+  // ---- Heavenly Wrath: pillars of light call down from the sky, telegraphed then detonating in sequence ----
+  const R_W = 4.2, WR = Array.from({ length: 7 }, () => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), addMat(0xffc060, 2)), pil = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 80, 24, 1, true).translate(0, 40, 0), addMat(0xfff0c0, 2.5));
+    ring.visible = pil.visible = false; scene.add(ring, pil); return { ring, pil, on: false, t: 0, x: 0, z: 0, y: 0, done: false };
+  });
+  let wrathSfx = false;
   const J = { t: -1, done: false };
   const R_J = 9;
 
@@ -62,9 +68,9 @@ export function createCombat({ scene, world, fx, player, pp, E, B, ui }) {
   function update(dt, yaw, keys, lmb) {
     for (const k in cd) cd[k] = Math.max(0, cd[k] - dt);
     if (!st.dead) {
-      st.mp = Math.min(st.maxMp, st.mp + 7 * dt);
+      st.mp = Math.min(st.maxMp, st.mp + 7 * dt * (st.focus ? 2.2 : 1));
       if (lmb && cd.bolt <= 0) {
-        cd.bolt = CD.bolt; sfx.bolt(); const [dx, dz] = aim(yaw); face(dx, dz);
+        cd.bolt = CD.bolt * (st.focus ? 0.75 : 1); sfx.bolt(); const [dx, dz] = aim(yaw); face(dx, dz);
         const b = bolts.find(b => !b.on);
         if (b) { b.on = true; b.life = 1.2; b.vx = dx * 38; b.vz = dz * 38; b.s.visible = true; b.s.position.set(pp.x + dx * 0.9, pp.y + 1.35, pp.z + dz * 0.9); }
         flash(pp.x + dx, pp.y + 1.5, pp.z + dz, 30);
@@ -87,6 +93,15 @@ export function createCombat({ scene, world, fx, player, pp, E, B, ui }) {
       }
     }
 
+    if (!st.dead && keys.has('KeyF') && cd.wrath <= 0 && st.mp >= COST.wrath) {
+      cd.wrath = CD.wrath; st.mp -= COST.wrath; sfx.judgCharge(); player.cast = 1; player.lock = 0.6; wrathSfx = true;
+      const ts = targets().slice();
+      WR.forEach((w, i) => {
+        const e = ts.length ? ts[i % ts.length] : null, a = Math.random() * 6.28, r = 5 + Math.random() * 9, j = e ? (e.r || 1.5) * 0.8 : 0;
+        w.x = e ? e.x + (Math.random() - 0.5) * j : pp.x + Math.cos(a) * r; w.z = e ? e.z + (Math.random() - 0.5) * j : pp.z + Math.sin(a) * r;
+        w.y = world.groundH(w.x, w.z) + 0.15; w.on = true; w.done = false; w.t = -i * 0.28;
+      });
+    }
     // projectiles
     for (const b of bolts) {
       if (!b.on) continue;
@@ -98,7 +113,7 @@ export function createCombat({ scene, world, fx, player, pp, E, B, ui }) {
         if (e.dead) continue;
         const ex = e.x - p.x, ez = e.z - p.z;
         if (ex * ex + ez * ez < (0.87 + (e.r || 0)) ** 2) {
-          const l = Math.hypot(b.vx, b.vz); hit(e, 12, b.vx / l, b.vz / l, 3); st.mp = Math.min(st.maxMp, st.mp + 2); impact(b); break;
+          const l = Math.hypot(b.vx, b.vz); hit(e, st.focus ? 17 : 12, b.vx / l, b.vz / l, 3); st.mp = Math.min(st.maxMp, st.mp + 2); impact(b); break;
         }
       }
     }
@@ -130,14 +145,26 @@ export function createCombat({ scene, world, fx, player, pp, E, B, ui }) {
         if (u >= 1) { J.t = -1; jRing.visible = jPillar.visible = false; }
       }
     }
+    for (const w of WR) {
+      if (!w.on) continue; w.t += dt; if (w.t < 0) continue;
+      if (w.t < 0.7) { w.ring.visible = true; w.ring.position.set(w.x, w.y, w.z); w.ring.scale.setScalar(R_W); w.ring.material.opacity = 0.35 + 0.35 * Math.sin(w.t * 30); continue; }
+      if (!w.done) {
+        w.done = true; if (wrathSfx) { wrathSfx = false; sfx.judg(); } else sfx.stomp();
+        for (const e of targets()) { const ex = e.x - w.x, ez = e.z - w.z, dist = Math.hypot(ex, ez) || 1, d = Math.max(dist - (e.r || 0), 0); if (d < R_W) hit(e, 70 * (1 - 0.3 * d / R_W), ex / dist, ez / dist, 8); }
+        fx.emit(w.x, w.y + 0.5, w.z, 60, { speed: 9, up: 5, life: 0.8, color: 0xffe0a0, grav: -5 }); fx.shake = Math.max(fx.shake, 0.7);
+      }
+      const u = (w.t - 0.7) / 0.45, s = 2.6 * (1 - u * 0.5);
+      w.pil.visible = u < 1; w.pil.position.set(w.x, w.y, w.z); w.pil.scale.set(s, 1, s); w.pil.material.opacity = w.ring.material.opacity = 1 - u;
+      if (u >= 1) { w.on = false; w.ring.visible = w.pil.visible = false; }
+    }
     light.intensity = li; li = li < 0.5 ? 0 : li * Math.exp(-7 * dt);
     player.cast = Math.max(0, player.cast - dt * 3); player.lock = Math.max(0, player.lock - dt);
-    ui.setCd('bolt', cd.bolt / CD.bolt); ui.setCd('beam', cd.beam / CD.beam); ui.setCd('judg', cd.judg / CD.judg);
+    ui.setCd('bolt', cd.bolt / CD.bolt); ui.setCd('beam', cd.beam / CD.beam); ui.setCd('judg', cd.judg / CD.judg); ui.setCd('wrath', cd.wrath / CD.wrath);
     ui.setVitals(st.hp, st.max, st.mp, st.maxMp);
   }
 
   function reset() {
-    st.hp = st.max; st.mp = st.maxMp; st.dead = false; cd.bolt = cd.beam = cd.judg = 0;
+    st.hp = st.max; st.mp = st.maxMp; st.dead = false; cd.bolt = cd.beam = cd.judg = cd.wrath = 0; for (const w of WR) { w.on = false; w.ring.visible = w.pil.visible = false; }
     for (const b of bolts) { b.on = false; b.s.visible = false; }
     J.t = -1; jRing.visible = jPillar.visible = false; beamG.visible = false; beamT = 0; ui.death(false);
   }
