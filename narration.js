@@ -1,57 +1,21 @@
-
+// Spoken narration via the browser's built-in speech synthesis (no assets). Needs a user gesture first (see the start gate).
 import { isMuted } from './audio.js';
-
-let voice = null;
-
-function pickVoice() {
-  if (!('speechSynthesis' in window)) return;
-
-  const voices = window.speechSynthesis.getVoices();
-
-  voice =
-    voices.find(v =>
-      /^en(-|_)/i.test(v.lang) &&
-      /natural|premium|google|microsoft/i.test(v.name)
-    ) ||
-    voices.find(v => /^en(-|_)/i.test(v.lang)) ||
-    voices[0] ||
-    null;
+const ok = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
+let voice;
+function pick() {
+  const v = speechSynthesis.getVoices(), en = v.filter(x => /^en/i.test(x.lang));
+  voice = en.find(x => /daniel|google uk english male|david|alex|fred|george|mark/i.test(x.name)) || en[0] || v[0];
 }
-
-if ('speechSynthesis' in window) {
-  pickVoice();
-  window.speechSynthesis.onvoiceschanged = pickVoice;
-}
-
+if (ok) { pick(); speechSynthesis.onvoiceschanged = pick; }
 export function speak(text, interrupt = false) {
-  if (
-    !('speechSynthesis' in window) ||
-    isMuted() ||
-    !text
-  ) {
-    return;
-  }
-
-  if (interrupt) {
-    window.speechSynthesis.cancel();
-  }
-
-  const utterance = new SpeechSynthesisUtterance(text);
-
-  if (voice) {
-    utterance.voice = voice;
-  }
-
-  utterance.lang = voice?.lang || 'en-US';
-  utterance.rate = 0.88;
-  utterance.pitch = 0.82;
-  utterance.volume = 1;
-
-  window.speechSynthesis.speak(utterance);
+  if (!ok || isMuted()) return false;
+  if (!voice) pick();
+  if (interrupt) speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  if (voice) u.voice = voice;
+  u.rate = 0.78; u.pitch = 0.55; u.volume = 1;
+  speechSynthesis.resume();
+  speechSynthesis.speak(u);
+  return true;
 }
-
-export function stopSpeech() {
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-  }
-}
+export const stopSpeech = () => { if (ok) speechSynthesis.cancel(); };
