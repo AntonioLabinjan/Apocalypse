@@ -1,4 +1,3 @@
-
 import * as THREE from 'three';
 
 const hot = (c, k) => new THREE.Color(c).multiplyScalar(k);
