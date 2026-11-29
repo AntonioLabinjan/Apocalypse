@@ -42,6 +42,7 @@ function ambience() {
 
 const S = fn => (...a) => { if (ctx && !muted) fn(...a); };
 export const sfx = {
+  pickup: S(() => { tone(660, 0.15, { type: 'triangle', gain: 0.1 }); tone(990, 0.25, { gain: 0.08, delay: 0.08 }); }),
   start: S(() => { tone(45, 4, { f1: 30, gain: 0.7 }); noise(4, { f0: 300, f1: 40, gain: 0.5 }); tone(220, 3, { f1: 440, type: 'triangle', gain: 0.08, delay: 0.5 }); }),
   bolt: S(() => { tone(1300, 0.2, { f1: 300, type: 'triangle', gain: 0.1 }); noise(0.15, { f0: 5000, f1: 1500, type: 'highpass', gain: 0.06 }); }),
   beam: S(() => { tone(220, 0.7, { f1: 900, type: 'sawtooth', gain: 0.12 }); noise(0.7, { f0: 600, f1: 5000, type: 'bandpass', gain: 0.25 }); tone(60, 0.6, { f1: 30, gain: 0.45 }); }),
