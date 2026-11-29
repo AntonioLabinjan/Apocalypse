@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { glowTexture } from './effects.js';
 import { sfx } from './audio.js';
-import { speak } from './narration.js';
+import { speak } from './narrate.js';
 
 const hot = (c, k) => new THREE.Color(c).multiplyScalar(k);
 const lerp = THREE.MathUtils.lerp, clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = Math.random;
@@ -181,98 +181,6 @@ export function createAntichrist({ scene, world, fx, ui, E, pp }) {
   return B;
 }
 
-// Run the final bosses in sequence: Antichrist, then Satan.
-export function createBoss(args) {
-  const antichrist = createAntichrist(args);
-  const satan = createSatan(args);
-  let stage = -1, finalDeathHandled = false;
-  const B = {
-    isBoss: true,
-    active: false,
-    hittable: false,
-    dead: false,
-    done: false,
-    x: 0,
-    z: 0,
-    y: 0,
-    r: 1,
-    hp: 1,
-    max: 1,
-    white: 0,
-    dyingT: 0,
-    onDeath() {}
-  };
-
-  const sync = () => {
-    const current = stage === 0 ? antichrist : stage === 1 ? satan : null;
-    if (!current) return;
-    B.active = current.active;
-    B.hittable = current.hittable;
-    B.dead = current.dead;
-    B.done = stage === 1 && satan.done;
-    B.x = current.x;
-    B.z = current.z;
-    B.y = current.y;
-    B.r = current.r;
-    B.hp = current.hp;
-    B.max = current.max;
-    B.white = current.white;
-    B.dyingT = current.dyingT;
-  };
-
-  B.start = () => {
-    stage = 0;
-    finalDeathHandled = false;
-    antichrist.start();
-    sync();
-  };
-
-  B.clear = () => {
-    stage = -1;
-    finalDeathHandled = false;
-    antichrist.clear();
-    satan.clear();
-    B.active = B.hittable = B.dead = B.done = false;
-    B.x = B.z = B.y = 0;
-    B.r = 1;
-    B.hp = B.max = 1;
-    B.white = B.dyingT = 0;
-  };
-
-  B.collide = p => {
-    const current = stage === 0 ? antichrist : stage === 1 ? satan : null;
-    if (current) current.collide(p);
-  };
-
-  B.hurt = dmg => {
-    const current = stage === 0 ? antichrist : stage === 1 ? satan : null;
-    const result = current ? current.hurt(dmg) : false;
-    sync();
-    return result;
-  };
-
-  B.update = (dt, hitPlayer) => {
-    if (stage === 0) {
-      antichrist.update(dt, hitPlayer);
-      if (antichrist.done && antichrist.dyingT >= antichrist.endAt) {
-        stage = 1;
-        antichrist.clear();
-        satan.start();
-      }
-    } else if (stage === 1) {
-      satan.update(dt, hitPlayer);
-      if (satan.done && !finalDeathHandled && satan.dyingT >= satan.endAt) {
-        finalDeathHandled = true;
-        B.done = true;
-        B.onDeath();
-      }
-    }
-    sync();
-  };
-
-  return B;
-}
-
 /* ======================= SATAN ======================= */
 export function createSatan({ scene, world, fx, ui, E, pp }) {
   const MAXHP = 3600, R0 = 6.5, SR = 15, SW = 17;
@@ -326,7 +234,7 @@ export function createSatan({ scene, world, fx, ui, E, pp }) {
   const set = s => { st = s; t = 0; hitDone = false; vol = 0; if (['swipe', 'stomp', 'summon', 'nova'].includes(s)) sfx.roar(); };
   const toMove = c => { set('move'); cd = c * [1, 1, 0.8, 0.55][ph]; };
   const lim = () => world.limit - 5;
-  const army = (nS, nA) => { for (let i = 0; i < nS + nA; i++) { const a = i / (nS + nA) * Math.PI * 2 + rnd(), r = 16 * sc; E.spawnAt(clamp(B.x + Math.cos(a) * r, -lim(), lim()), clamp(B.z + Math.sin(a) * r, -lim(), lim()), i < nS ? 'soldier' : 'angel'); } fx.emit(B.x, B.y + 3, B.z, 120, { speed: 14, up: 3, life: 1, color: 0xff4a10 }); fx.shake = Math.max(fx.shake, 1); };
+  const army = (nS, nA) => { for (let i = 0; i < nS + nA; i++) { const a = i / (nS + nA) * Math.PI * 2 + rnd(), r = 16 * sc; E.spawnAt(clamp(B.x + Math.cos(a) * r, -lim(), lim()), clamp(B.z + Math.sin(a) * r, -lim(), lim()), i < nS ? (i === 0 && ph === 3 ? 'hell' : 'soldier') : 'angel'); } fx.emit(B.x, B.y + 3, B.z, 120, { speed: 14, up: 3, life: 1, color: 0xff4a10 }); fx.shake = Math.max(fx.shake, 1); };
   const launchMeteors = n => { for (let i = 0; i < n; i++) { const m = mets.find(o => !o.on); if (!m) break; m.on = true; m.x = i === 0 ? pp.x : pp.x + (rnd() - 0.5) * 18; m.z = i === 0 ? pp.z : pp.z + (rnd() - 0.5) * 18; m.t = 1.3 + i * 0.22; } };
   const shoot = (n, spread, home) => {
     const x0 = B.x + Math.sin(yaw) * 4 * sc, z0 = B.z + Math.cos(yaw) * 4 * sc, y0 = B.y + 22 * sc, dist = Math.hypot(pp.x - x0, pp.z - z0) || 1, base = Math.atan2(pp.x - x0, pp.z - z0), T = Math.max(dist / 26, 0.2);
@@ -477,6 +385,255 @@ export function createSatan({ scene, world, fx, ui, E, pp }) {
     aura.material.opacity = (0.3 + 0.15 * ph) * (0.85 + 0.15 * Math.sin(now * 0.006)); for (const e of eyes) e.material.opacity = 0.7 + 0.25 * Math.sin(now * 0.01);
     if (st !== 'dying') { lamp.intensity = 150 + ph * 60 + rnd() * 25; lamp.color.set(0xff4a1a); }
     lamp.position.set(B.x, B.y + 12 * sc, B.z);
+  };
+  return B;
+}
+
+/* THE BEAST (Revelation 13): towering horned colossus. Attacks: ground slam, fire volleys, charge, summon.
+   Below 50% health it enrages. On death the player's heavenly judgment beam falls and the sky turns to dawn. */
+export function createBoss({ scene, world, fx, ui, E, pp }) {
+  const MAXHP = 2200, R = 4.2, SR = 8.5;
+  const B = { isBoss: true, active: false, hittable: false, dead: false, done: false, x: 0, z: 95, y: 0, r: R, hp: MAXHP, max: MAXHP, white: 0, dyingT: 0, onDeath() {} };
+  const G = { box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 16, 12), cone: new THREE.ConeGeometry(1, 1, 6) };
+  const metal = new THREE.MeshStandardMaterial({ color: 0x1c110d, roughness: 0.45, metalness: 0.8 });
+  const hornM = new THREE.MeshStandardMaterial({ color: 0x0a0605, roughness: 0.35, metalness: 0.6 });
+  const crackM = new THREE.MeshBasicMaterial({ color: hot(0xff4a10, 3) });
+  const eyeM = new THREE.MeshBasicMaterial({ color: hot(0xff1a05, 5) });
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); root.visible = false; scene.add(root);
+  const part = (g, m, sx, sy, sz, x, y, z, p = body) => { const o = new THREE.Mesh(g, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+  const glow = (c, k, op, size, x, y, z, p) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: hot(c, k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op })); s.scale.setScalar(size); s.position.set(x, y, z); p.add(s); return s; };
+
+  // ---- Model ----
+  const legs = [-1, 1].map(s => {
+    const hip = new THREE.Group(); hip.position.set(s * 1.9, 6.6, 0); body.add(hip);
+    part(G.box, metal, 2, 3.5, 2.2, 0, -1.7, 0, hip);
+    const knee = new THREE.Group(); knee.position.set(0, -3.4, 0.1); hip.add(knee);
+    part(G.box, metal, 1.6, 3.3, 1.8, 0, -1.6, -0.2, knee); part(G.box, hornM, 2.4, 0.8, 3.4, 0, -3.1, 0.6, knee);
+    for (const k of [-0.8, 0, 0.8]) part(G.cone, hornM, 0.3, 1, 0.3, k, -3.0, 2.5, knee).rotation.x = Math.PI / 2;
+    return { hip, knee, s };
+  });
+  const torso = new THREE.Group(); torso.position.y = 6.6; body.add(torso);
+  part(G.box, metal, 4.4, 1.6, 3.2, 0, 0.6, 0, torso); part(G.sph, metal, 3.0, 2.0, 2.4, 0, 1.9, 0.4, torso);
+  part(G.sph, metal, 3.8, 3.4, 2.8, 0, 3.8, 0.2, torso);
+  for (let i = 0; i < 16; i++) { // burning cracks across the chest and belly
+    let a, b; do { a = (rnd() - 0.5) * 1.7; b = (rnd() - 0.5) * 1.7; } while (a * a + b * b > 0.8);
+    const c = part(G.box, crackM, 0.14, 0.5 + rnd() * 1.3, 0.12, a * 3.8, 3.8 + b * 3.4, 0.2 + 2.8 * Math.sqrt(1 - a * a - b * b) + 0.03, torso);
+    c.rotation.z = rnd() * Math.PI; c.castShadow = false;
+  }
+  for (let i = 0; i < 6; i++) part(G.cone, hornM, 0.5, 1.6 + i * 0.12, 0.5, 0, 6.2 - i * 0.8, -2.5, torso).rotation.x = -1.1; // spine spikes
+  const arms = [-1, 1].map(s => {
+    const sh = new THREE.Group(); sh.position.set(s * 4.1, 5.6, 0); torso.add(sh);
+    part(G.sph, hornM, 1.9, 1.5, 1.9, 0, 0.6, 0, sh); part(G.cone, hornM, 0.4, 2.2, 0.4, 0, 2.2, 0, sh);
+    part(G.cone, hornM, 0.3, 1.5, 0.3, s * 1.2, 1.7, 0, sh).rotation.z = -s * 0.7;
+    part(G.box, metal, 1.5, 3.4, 1.5, 0, -1.4, 0, sh);
+    const el = new THREE.Group(); el.position.y = -3.1; sh.add(el);
+    part(G.box, metal, 1.7, 3.6, 1.7, 0, -1.7, 0.2, el); part(G.sph, metal, 1.5, 1.5, 1.5, 0, -3.8, 0.3, el);
+    for (const k of [-0.6, 0, 0.6]) part(G.cone, hornM, 0.25, 1, 0.25, k, -3.9, 1.5, el).rotation.x = Math.PI / 2;
+    return { sh, el, s };
+  });
+  const head = new THREE.Group(); head.position.set(0, 7.0, 1.5); torso.add(head);
+  part(G.box, metal, 2.2, 2.0, 2.6, 0, 0, 0.2, head); part(G.box, metal, 1.5, 1.0, 1.8, 0, -0.3, 1.9, head);
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.75, 0.9); head.add(jaw);
+  part(G.box, metal, 1.4, 0.4, 2.4, 0, 0, 1.0, jaw);
+  for (let k = -2; k <= 2; k++) { part(G.cone, hornM, 0.13, 0.5, 0.13, k * 0.28, 0.35, 2.0, jaw); part(G.cone, hornM, 0.13, 0.5, 0.13, k * 0.28, -0.8, 2.5, head).rotation.x = Math.PI; }
+  const eyes = [-1, 1].map(s => { const e = part(G.box, eyeM, 0.55, 0.22, 0.12, s * 0.75, 0.35, 1.52, head); e.rotation.z = -s * 0.3; e.castShadow = false; return glow(0xff2a08, 3, 0.8, 2.4, s * 0.75, 0.35, 1.7, head); });
+  glow(0xff5a10, 2.5, 0.7, 3, 0, -0.5, 2.0, head);
+  const horn = (s, bx, by, bz, h, w, ang, back) => { const m = part(G.cone, hornM, w, h, w, s * (bx + Math.sin(ang) * h / 2), by + Math.cos(ang) * h / 2, bz, head); m.rotation.z = -s * ang; m.rotation.x = -back; };
+  for (const s of [-1, 1]) { horn(s, 0.8, 0.9, -0.2, 4.4, 0.5, 0.8, 0.5); horn(s, 1.1, 0.4, 0.1, 3, 0.4, 1.3, 0.2); horn(s, 0.5, 1.0, 0.6, 2, 0.3, 0.3, -0.3); horn(s, 1.15, -0.2, 0.8, 1.6, 0.3, 1.7, 0); }
+  horn(1, 0, 1.0, 0.9, 2.4, 0.35, 0, -0.2);
+  const aura = glow(0xff3a08, 2, 0.5, 11, 0, 3.8, 2.4, torso);
+  const lamp = new THREE.PointLight(0xff4a1a, 0, 45, 2); scene.add(lamp);
+
+  // ---- Telegraphs, shockwave, fireballs, heavenly beam ----
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), addM(0xff2a10, 2.5)); ring.visible = false;
+  const shock = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 64).rotateX(-Math.PI / 2), addM(0xff8a30, 3)); shock.visible = false;
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), addM(0xff2a10, 1.6)); lane.visible = false;
+  scene.add(ring, shock, lane);
+  const fbMat = new THREE.SpriteMaterial({ map: glowTexture(), color: hot(0xff5a10, 3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+  const balls = Array.from({ length: 12 }, () => { const s = new THREE.Sprite(fbMat); s.scale.setScalar(2.6); s.visible = false; scene.add(s); return { s, on: false, vx: 0, vy: 0, vz: 0, life: 0 }; });
+  const cyl = new THREE.CylinderGeometry(1, 1, 200, 32, 1, true).translate(0, 100, 0);
+  const beam = new THREE.Group(); beam.visible = false; scene.add(beam);
+  const bo = new THREE.Mesh(cyl, addM(0xffd890, 2)), bi = new THREE.Mesh(cyl, addM(0xffffff, 4)); beam.add(bo, bi);
+
+  // ---- State ----
+  let st = 'idle', t = 0, yaw = Math.PI, phase = 0, lastSign = 1, cd = 1.5, summonT = 12, flash = 0, hitDone = false, enraged = false, needRage = false, shockT = -1, sx = 0, sz = 0, volleys = 0;
+  const cur = { arm: 0, jaw: 0.1, head: 0, lean: 0 }, tv = new THREE.Vector3();
+  const set = s => { st = s; t = 0; hitDone = false; volleys = 0; if (s === 'summon' || s === 'charge' || s === 'slam') sfx.roar(); };
+
+  function shoot(n, spread) {
+    const x0 = B.x + Math.sin(yaw) * 3.8, z0 = B.z + Math.cos(yaw) * 3.8, y0 = B.y + 13.4;
+    const dx = pp.x - x0, dz = pp.z - z0, dist = Math.hypot(dx, dz) || 1, base = Math.atan2(dx, dz), T = Math.max(dist / 24, 0.2);
+    for (let i = 0; i < n; i++) {
+      const b = balls.find(o => !o.on); if (!b) break;
+      const a = base + (i - (n - 1) / 2) * spread;
+      b.on = true; b.life = 4; b.s.visible = true; b.s.position.set(x0, y0, z0);
+      b.vx = Math.sin(a) * 24; b.vz = Math.cos(a) * 24; b.vy = (pp.y + 1.3 - y0) / T;
+    }
+    fx.emit(x0, y0, z0, 30, { speed: 7, life: 0.5, color: 0xff6a20 }); sfx.fire(); fx.shake = Math.max(fx.shake, 0.3);
+  }
+  function explode(b) { b.on = false; b.s.visible = false; const p = b.s.position; fx.emit(p.x, p.y, p.z, 30, { speed: 7, life: 0.6, color: 0xff6a20, grav: -4 }); }
+
+  B.start = () => {
+    B.clear(); B.active = true; root.visible = true; B.x = 0; B.z = 95; yaw = Math.PI; set('enter');
+    ui.setBoss(true, 1, 'THE BEAST'); ui.banner('THE BEAST RISES', 3200); ui.setObjective('THE FIRST SEAL — SLAY THE BEAST'); fx.shake = 1.2;
+  };
+  B.clear = () => {
+    B.active = B.hittable = B.dead = B.done = false; B.hp = MAXHP; B.white = 0; B.dyingT = 0; B.x = 0; B.z = 95; root.visible = false;
+    for (const b of balls) { b.on = false; b.s.visible = false; }
+    ring.visible = shock.visible = lane.visible = beam.visible = false; shockT = -1;
+    st = 'idle'; cd = 1.5; summonT = 12; enraged = needRage = false; lamp.intensity = 0; eyeM.color.copy(hot(0xff1a05, 5)); body.position.set(0, 0, 0);
+    ui.setBoss(false, 1);
+  };
+  B.collide = p => {
+    if (!B.hittable) return;
+    const dx = p.x - B.x, dz = p.z - B.z, m = R + 0.6, d2 = dx * dx + dz * dz;
+    if (d2 < m * m) { const d = Math.sqrt(d2) || 0.001; p.x = B.x + dx / d * m; p.z = B.z + dz / d * m; }
+  };
+  B.hurt = dmg => {
+    if (!B.hittable) return false;
+    if (st === 'stun') dmg *= 1.5;
+    B.hp -= dmg; flash = 0.1; sfx.hit();
+    ui.float(tv.set(B.x + (rnd() - 0.5) * 4, B.y + 10 + rnd() * 3, B.z), Math.round(dmg), 'dmg');
+    fx.emit(B.x, B.y + 7, B.z, 8, { speed: 5, life: 0.45, color: 0xff5a20, spread: 5 });
+    ui.setBoss(true, Math.max(B.hp, 0) / B.max);
+    if (!enraged && B.hp < B.max * 0.5) needRage = true;
+    if (B.hp <= 0) {
+      B.hp = 0; B.hittable = false; B.dead = true; B.done = true; set('dying'); B.dyingT = 0;
+      for (const b of balls) { b.on = false; b.s.visible = false; }
+      ring.visible = lane.visible = false; sfx.roar(); ui.setBoss(false, 0); ui.setObjective('THE FIRST SEAL IS BROKEN'); B.onDeath();
+      return true;
+    }
+    return false;
+  };
+
+  B.update = (dt, hitPlayer) => {
+    if (!B.active) return;
+    t += dt; ring.visible = lane.visible = false;
+    const dx = pp.x - B.x, dz = pp.z - B.z, d = Math.hypot(dx, dz) || 0.001;
+    const turn = rate => { yaw += wrap(Math.atan2(dx, dz) - yaw) * (1 - Math.exp(-rate * dt)); };
+    const tg = { arm: 0, jaw: 0.1, head: 0, lean: 0, rate: 8 };
+    let walk = 0;
+    const toMove = c => { set('move'); cd = c; };
+
+    switch (st) {
+      case 'enter':
+        turn(2); B.z -= 9 * dt; walk = 1.8;
+        if (B.z <= 40) { B.hittable = true; toMove(1.0); }
+        break;
+      case 'move':
+        turn(4); cd -= dt; summonT -= dt;
+        if (d > 9) { const sp = enraged ? 7 : 5; B.x += dx / d * sp * dt; B.z += dz / d * sp * dt; walk = sp / 5; }
+        if (cd <= 0) {
+          if (needRage) { needRage = false; enraged = true; ui.banner('THE BEAST ENRAGES', 2400); eyeM.color.copy(hot(0xff5a10, 8)); set('summon'); break; }
+          if (summonT <= 0 && E.alive() < 3) { set('summon'); break; }
+          const r = rnd();
+          if (d < 14 && r < 0.6) set('slam'); else if (d > 14 && r < 0.5) set('charge'); else set('fire');
+        }
+        break;
+      case 'slam': { // lock on, raise both fists, smash the ground in front of the Beast
+        if (t < 0.4) turn(3);
+        const cx = B.x + Math.sin(yaw) * 6.5, cz = B.z + Math.cos(yaw) * 6.5;
+        if (t < 1.1) { tg.arm = -2.8; tg.rate = 5; ring.visible = true; ring.position.set(cx, world.groundH(cx, cz) + 0.3, cz); ring.scale.setScalar(SR); ring.material.opacity = 0.45 + 0.35 * Math.sin(t * 24); }
+        else if (t < 1.7) { tg.arm = 0.4; tg.lean = 0.35; tg.rate = 25; }
+        if (t >= 1.1 && !hitDone) {
+          hitDone = true; sx = cx; sz = cz; shockT = 0; sfx.slam(); fx.shake = Math.max(fx.shake, 1.5);
+          fx.emit(cx, 0.8, cz, 120, { speed: 12, up: 4, life: 0.9, color: 0xff7a30, grav: -8 });
+          if (Math.hypot(pp.x - cx, pp.z - cz) < SR + 0.5) hitPlayer(enraged ? 34 : 28);
+        }
+        if (t >= 2.1) toMove(enraged ? 1.2 : 2);
+        break;
+      }
+      case 'fire': // roar skyward, then spit a fan of fireballs
+        if (t < 0.5) turn(6);
+        tg.head = -0.45; tg.jaw = t < (volleys ? 1.3 : 0.8) ? 0.8 : 0.1;
+        if (t >= 0.8 && volleys === 0) { volleys = 1; shoot(enraged ? 5 : 3, 0.22); }
+        if (enraged && t >= 1.3 && volleys === 1) { volleys = 2; shoot(5, 0.2); }
+        if (t >= (enraged ? 2 : 1.4)) toMove(enraged ? 1 : 1.8);
+        break;
+      case 'charge': { // telegraph a lane, then bull-rush down it
+        if (t < 0.9) turn(8);
+        tg.head = 0.4; tg.lean = t > 0.5 ? 0.3 : 0;
+        if (t < 1.2) { lane.visible = true; lane.position.set(B.x, world.groundH(B.x, B.z) + 0.3, B.z); lane.rotation.y = yaw; lane.scale.set(4.6, 1, 42); lane.material.opacity = 0.3 + 0.3 * Math.sin(t * 30); }
+        else {
+          B.x += Math.sin(yaw) * 32 * dt; B.z += Math.cos(yaw) * 32 * dt; walk = 3; tg.lean = 0.4;
+          if (!hitDone && d < R + 1.6) { hitDone = true; hitPlayer(enraged ? 42 : 35); fx.shake = Math.max(fx.shake, 0.9); }
+          if (t >= 2.6 || Math.hypot(B.x, B.z) > 50) set('stun');
+        }
+        break;
+      }
+      case 'stun': // winded: head bowed, takes +50% damage
+        tg.head = 0.7; tg.lean = 0.25; tg.rate = 4;
+        if (rnd() < 0.3) fx.emit(B.x, B.y + 14, B.z, 2, { speed: 3, life: 0.5, color: 0xffe0a0, spread: 3 });
+        if (t >= 2.2) toMove(1.2);
+        break;
+      case 'summon':
+        tg.arm = -1.3; tg.jaw = 0.8; tg.head = -0.3; tg.rate = 5;
+        if (t >= 1.0 && !hitDone) {
+          hitDone = true; const n = enraged ? 5 : 3; summonT = enraged ? 14 : 20; fx.shake = Math.max(fx.shake, 0.8);
+          for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rnd(); E.spawnAt(B.x + Math.cos(a) * 9, B.z + Math.sin(a) * 9, i === 0 ? 'elite' : 'soldier'); }
+        }
+        if (t >= 1.9) toMove(1.5);
+        break;
+      case 'dying': {
+        B.dyingT += dt; const u = B.dyingT;
+        tg.head = -0.6; tg.jaw = 0.9; tg.arm = -1.0; tg.lean = -0.2; tg.rate = 3;
+        if (u < 3.4) {
+          body.position.set((rnd() - 0.5) * 0.5, 0, (rnd() - 0.5) * 0.5);
+          fx.emit(B.x + (rnd() - 0.5) * 6, B.y + 4 + rnd() * 10, B.z + (rnd() - 0.5) * 6, 4, { speed: 6, up: 4, life: 0.9, color: 0xff5a20, grav: -3 });
+          eyeM.color.copy(hot(0xff1a05, 5 * (1 - u / 3.4)));
+        }
+        let k = 0;
+        if (u >= 2.2) { // the heavens answer: a column of judgment falls on the Beast
+          k = clamp((u - 2.2) / 1.0); const pulse = 1 + 0.12 * Math.sin(u * 40);
+          beam.visible = true; beam.position.set(B.x, 0, B.z);
+          bo.scale.set((1 + k * 9) * pulse, 1, (1 + k * 9) * pulse); bi.scale.set((0.5 + k * 4) * pulse, 1, (0.5 + k * 4) * pulse);
+          lamp.color.set(0xffd890); lamp.intensity = lerp(0, 1400, k); fx.shake = Math.max(fx.shake, 0.3 + 0.9 * k);
+        }
+        if (u >= 3.4) {
+          if (!hitDone) {
+            hitDone = true; root.visible = false; sfx.judg();
+            for (let i = 0; i < 4; i++) fx.emit(B.x, B.y + 4 + i * 3, B.z, 220, { speed: 16, up: 6, life: 1.6, color: i % 2 ? 0xffe0a0 : 0xff6a20, grav: -3, spread: 5 });
+            ui.banner('THE BEAST IS CAST DOWN', 4500);
+          }
+          const f = clamp((u - 3.4) / 1.8); B.white = 1 - f; lamp.intensity = lerp(1400, 0, f);
+          bo.material.opacity = bi.material.opacity = 1 - clamp((u - 3.4) / 1.6);
+          if (u > 5.2) beam.visible = false;
+          world.setDawn(clamp((u - 3.4) / 3));
+        }
+        break;
+      }
+    }
+
+    // ---- Shockwave, fireballs ----
+    if (shockT >= 0) {
+      shockT += dt; const q = shockT / 0.5;
+      if (q >= 1) { shockT = -1; shock.visible = false; }
+      else { shock.visible = true; shock.position.set(sx, world.groundH(sx, sz) + 0.4, sz); shock.scale.setScalar(2 + q * SR * 1.4); shock.material.opacity = 1 - q; }
+    }
+    for (const b of balls) {
+      if (!b.on) continue;
+      const p = b.s.position; p.x += b.vx * dt; p.y += b.vy * dt; p.z += b.vz * dt; b.life -= dt;
+      fx.emit(p.x, p.y, p.z, 1, { speed: 0.8, life: 0.4, color: 0xff7a20 });
+      if (Math.hypot(pp.x - p.x, pp.z - p.z) < 1.5 && Math.abs(p.y - (pp.y + 1.2)) < 1.8) { hitPlayer(enraged ? 18 : 14); explode(b); continue; }
+      if (b.life <= 0 || p.y < world.groundH(p.x, p.z) + 0.3) explode(b);
+    }
+
+    // ---- Pose, walk cycle, placement ----
+    const k = 1 - Math.exp(-tg.rate * dt);
+    cur.arm += (tg.arm - cur.arm) * k; cur.jaw += (tg.jaw - cur.jaw) * k; cur.head += (tg.head - cur.head) * k; cur.lean += (tg.lean - cur.lean) * k;
+    phase += dt * walk * 5; const s = Math.sin(phase), sg = Math.sign(s) || 1, w = Math.min(walk, 1.5);
+    if (walk > 0 && sg !== lastSign) { lastSign = sg; sfx.stomp(); fx.shake = Math.max(fx.shake, 0.3 * clamp(1 - d / 45)); }
+    for (const l of legs) { l.hip.rotation.x = s * l.s * 0.55 * w; l.knee.rotation.x = Math.max(0, -s * l.s) * 0.8 * w; }
+    for (const a of arms) { a.sh.rotation.x = cur.arm - s * a.s * 0.3 * w; a.el.rotation.x = -0.35 + cur.arm * 0.15; }
+    jaw.rotation.x = cur.jaw; head.rotation.x = cur.head; torso.rotation.x = cur.lean;
+    if (st !== 'dying') body.position.y = Math.abs(s) * 0.25 * Math.min(w, 1);
+    B.x = clamp(B.x, -110, 110); B.y = world.groundH(B.x, B.z);
+    root.position.set(B.x, B.y, B.z); root.rotation.y = yaw;
+    flash -= dt; const f = Math.max(flash, 0) / 0.1; metal.emissive.setRGB(f * 0.9, f * 0.35, f * 0.1);
+    aura.material.opacity = (enraged ? 0.75 : 0.5) * (0.85 + 0.15 * Math.sin(performance.now() * 0.006));
+    for (const e of eyes) e.material.opacity = 0.6 + 0.3 * Math.sin(performance.now() * 0.01);
+    if (st !== 'dying') { lamp.intensity = (enraged ? 220 : 120) + Math.random() * 20; lamp.color.set(0xff4a1a); }
+    lamp.position.set(B.x, B.y + 9, B.z);
   };
   return B;
 }
