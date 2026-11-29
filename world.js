@@ -9,6 +9,7 @@ export const groundH = (x, z) => sm(26, 75, Math.hypot(x, z)) * (Math.sin(x * 0.
 
 export function buildWorld(scene) {
   const world = {}, boxes = [], circles = [], focus = new THREE.Vector3();
+  const city = new THREE.Group(); scene.add(city); let arenaA = null, fogD = 0.0075; const NONE = [];
   scene.fog = new THREE.FogExp2(0x4a1408, 0.0075);
 
   // ---- Sky: swirling blood-red storm vortex, lightning flashes ----
@@ -58,9 +59,9 @@ export function buildWorld(scene) {
   }
   gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); gg.computeVertexNormals();
   const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  ground.receiveShadow = true; scene.add(ground);
+  ground.receiveShadow = true; city.add(ground);
   const plaza = new THREE.Mesh(new THREE.CircleGeometry(24, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3b322d, roughness: 0.9 }));
-  plaza.position.y = 0.03; plaza.receiveShadow = true; scene.add(plaza);
+  plaza.position.y = 0.03; plaza.receiveShadow = true; city.add(plaza);
 
   // ---- Instanced ruins ----
   const dummy = new THREE.Object3D();
@@ -71,7 +72,7 @@ export function buildWorld(scene) {
       const c = fn(dummy, i); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
       if (c) m.setColorAt(i, c);
     }
-    m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+    m.castShadow = m.receiveShadow = true; city.add(m); return m;
   }
   const ring = (r0, r1) => { const a = rng() * Math.PI * 2, r = r0 + Math.pow(rng(), 1.2) * (r1 - r0); return [Math.cos(a) * r, Math.sin(a) * r]; };
 
@@ -90,7 +91,7 @@ export function buildWorld(scene) {
     const s = pick(0.1, 0.2); return new THREE.Color(s * 1.2, s * 0.85, s * 0.75);
   });
   const wins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a1a).multiplyScalar(2.5) }), winM.length);
-  winM.forEach((m, i) => wins.setMatrixAt(i, m)); scene.add(wins);
+  winM.forEach((m, i) => wins.setMatrixAt(i, m)); city.add(wins);
 
   // Broken pillars around the plaza
   inst(new THREE.CylinderGeometry(0.9, 1.1, 1, 10), new THREE.MeshStandardMaterial({ color: 0x4a403a, roughness: 0.9 }), 36, (d) => {
@@ -114,24 +115,24 @@ export function buildWorld(scene) {
     dummy.position.set(Math.cos(a) * r, h / 2 - 15, Math.sin(a) * r); dummy.scale.set(pick(60, 110), h, pick(60, 110)); dummy.rotation.set(0, rng() * 3, 0);
     dummy.updateMatrix(); mtn.setMatrixAt(i, dummy.matrix);
   }
-  scene.add(mtn);
+  city.add(mtn);
 
   // ---- Massive gate ----
   const stone = new THREE.MeshStandardMaterial({ color: 0x2b211d, roughness: 0.95 });
   const gy = groundH(0, 75) - 2, GZ = 75;
-  const part = (w, h, d, x, y, geo) => { const m = new THREE.Mesh(geo || new THREE.BoxGeometry(w, h, d), stone); m.position.set(x, gy + y, GZ); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const part = (w, h, d, x, y, geo) => { const m = new THREE.Mesh(geo || new THREE.BoxGeometry(w, h, d), stone); m.position.set(x, gy + y, GZ); m.castShadow = m.receiveShadow = true; city.add(m); return m; };
   part(9, 38, 9, -16, 19); part(9, 38, 9, 16, 19); boxes.push({ x: -16, z: 75, hw: 4.5, hd: 4.5, a: 0 }, { x: 16, z: 75, hw: 4.5, hd: 4.5, a: 0 }); part(44, 6, 9, 0, 29);
   for (const x of [-16, 16]) part(0, 0, 0, x, 46, new THREE.ConeGeometry(4.5, 16, 5));
   const rune = new THREE.Mesh(new THREE.BoxGeometry(30, 0.6, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a10).multiplyScalar(3) }));
-  rune.position.set(0, gy + 29, GZ - 4.7); scene.add(rune);
+  rune.position.set(0, gy + 29, GZ - 4.7); city.add(rune);
 
   // ---- Fires: braziers, lights, flame particles, embers ----
   const fires = [[-14, 14], [15, 18], [-20, -12], [18, -16], [-8, 32], [10, 30]].map(([x, z]) => ({ x, z }));
   fires.forEach(f => circles.push({ x: f.x, z: f.z, r: 0.8 }));
   const bowl = new THREE.CylinderGeometry(0.6, 0.35, 0.6, 10), bowlM = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x802000, emissiveIntensity: 1 });
   const fl = fires.map(f => {
-    const m = new THREE.Mesh(bowl, bowlM); m.position.set(f.x, 0.3, f.z); m.castShadow = true; scene.add(m);
-    const l = new THREE.PointLight(0xff6a2a, 220, 50, 2); l.position.set(f.x, 2, f.z); scene.add(l); return l;
+    const m = new THREE.Mesh(bowl, bowlM); m.position.set(f.x, 0.3, f.z); m.castShadow = true; city.add(m);
+    const l = new THREE.PointLight(0xff6a2a, 220, 50, 2); l.position.set(f.x, 2, f.z); city.add(l); return l;
   });
   const flames = new Particles(fires.length * 28, {
     size: 2.2, color: 0xff7a22,
@@ -151,7 +152,7 @@ export function buildWorld(scene) {
       return 5 + rng() * 4;
     }
   });
-  scene.add(flames.mesh, embers.mesh);
+  city.add(flames.mesh); scene.add(embers.mesh);
 
   // ---- Divine column of light + ground sigil ----
   const colMat = new THREE.ShaderMaterial({
@@ -168,10 +169,10 @@ export function buildWorld(scene) {
       }`
   });
   const column = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.4, 160, 40, 1, true).translate(0, 80, 0), colMat);
-  column.frustumCulled = false; scene.add(column);
-  const divine = new THREE.PointLight(0xffd9a0, 0, 60, 2); divine.position.set(0, 4, 0); scene.add(divine);
+  column.frustumCulled = false; city.add(column);
+  const divine = new THREE.PointLight(0xffd9a0, 0, 60, 2); divine.position.set(0, 4, 0); city.add(divine);
 
-  const sigil = new THREE.Group(); sigil.position.y = 0.06; scene.add(sigil);
+  const sigil = new THREE.Group(); sigil.position.y = 0.06; city.add(sigil);
   const sigMats = [];
   const sigPart = (geo, op) => { const m = new THREE.MeshBasicMaterial({ color: 0xffc060, map: geo.map || null, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }); sigMats.push([m, op]); const mesh = new THREE.Mesh(geo.g, m); mesh.rotation.x = -Math.PI / 2; sigil.add(mesh); };
   sigPart({ g: new THREE.RingGeometry(5.2, 5.35, 64) }, 0.9);
@@ -180,11 +181,11 @@ export function buildWorld(scene) {
 
   // Push a circle (radius r) at p out of rotated boxes and circles
   function collide(p, r) {
-    for (const c of circles) {
+    for (const c of (arenaA ? arenaA.circles : circles)) {
       const dx = p.x - c.x, dz = p.z - c.z, m = r + c.r, d2 = dx * dx + dz * dz;
       if (d2 < m * m) { const d = Math.sqrt(d2) || 0.001; p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; }
     }
-    for (const b of boxes) {
+    for (const b of (arenaA ? NONE : boxes)) {
       const dx = p.x - b.x, dz = p.z - b.z;
       if (dx * dx + dz * dz > 400) continue;
       const c = Math.cos(b.a), s = Math.sin(b.a), lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -200,9 +201,11 @@ export function buildWorld(scene) {
   let nextFlash = 4.5, flash = 0, dawn = 0;
   const fogBase = scene.fog.color.clone(), fogDawn = new THREE.Color(0xd09050), dirBase = dir.color.clone(), dirDawn = new THREE.Color(0xffd9a0);
   Object.assign(world, {
-    groundH, dir, hemi, focus, collide,
+    groundH: (x, z) => arenaA ? 0 : groundH(x, z), dir, hemi, focus, collide, city, limit: 140,
+    useArena(a) { arenaA = a; world.limit = a ? a.limit : 140; },
+    setMood(hex, d) { fogBase.set(hex); fogD = d; world.setDawn(dawn); },
     setReach(k) { colMat.uniforms.uReach.value = k; divine.intensity = 150 * k; },
-    setDawn(k) { dawn = k; skyMat.uniforms.uDawn.value = k; scene.fog.color.lerpColors(fogBase, fogDawn, k); scene.fog.density = 0.0075 * (1 - 0.5 * k); dir.color.lerpColors(dirBase, dirDawn, k); },
+    setDawn(k) { dawn = k; skyMat.uniforms.uDawn.value = k; scene.fog.color.lerpColors(fogBase, fogDawn, k); scene.fog.density = fogD * (1 - 0.5 * k); dir.color.lerpColors(dirBase, dirDawn, k); },
     setSigil(a) { for (const [m, op] of sigMats) m.opacity = op * a; },
     update(t, dt, camPos) {
       sky.position.copy(camPos);
